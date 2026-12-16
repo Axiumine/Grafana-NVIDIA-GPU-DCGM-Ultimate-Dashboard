@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="NVIDIA GPU — DCGM Ultimate Dashboard logo" width="160" height="160">
+</p>
+
 # NVIDIA GPU — DCGM Ultimate Dashboard
 
 [![Grafana Dashboard](https://img.shields.io/badge/Grafana-25820-orange?logo=grafana)](https://grafana.com/grafana/dashboards/25820/)
