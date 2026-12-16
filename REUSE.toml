@@ -5,3 +5,9 @@ path = ["nvidia-dcgm-dashboard.json", "README.md", "CLAUDE.md", "AGENTS.md", ".g
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Giovanni Manzoni"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["docs/images/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Giovanni Manzoni"
+SPDX-License-Identifier = "GPL-3.0-or-later"
