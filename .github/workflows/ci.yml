@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# Not UTC, the runner's default: one test checks that a time without an offset is read as UTC, and on a UTC
+# machine the local reading is the same, so the mutant that drops the UTC survives. The hooks these jobs
+# replace ran in this zone.
+env:
+  TZ: Europe/Rome
+
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
