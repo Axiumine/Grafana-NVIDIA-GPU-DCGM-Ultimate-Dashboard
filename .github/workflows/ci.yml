@@ -44,6 +44,7 @@ jobs:
   # mutation score. The checkout is clean, so no cached verdict of an earlier run is reused.
   mutation:
     name: mutation
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
