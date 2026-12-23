@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Giovanni Manzoni
+#
+# The checks too slow for a git hook, on every pull request into main, on GitHub-hosted machines (free for a
+# public repository).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Not UTC, the runner's default: one test checks that a time without an offset is read as UTC, and on a UTC
+# machine the local reading is the same, so the mutant that drops the UTC survives. The hooks these jobs
+# replace ran in this zone.
+env:
+  TZ: Europe/Rome
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # The test suite, with the 100% line and branch coverage gate that pyproject.toml sets.
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.17"
+      - name: pytest, 100% line and branch coverage
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: uv run --locked -- pytest -p no:cacheprovider -q
+
+  # Mutation testing: every mutant must be caught (killed, timeout or caught by the type check), a 100%
+  # mutation score. The checkout is clean, so no cached verdict of an earlier run is reused.
+  mutation:
+    name: mutation
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.17"
+      - name: mutmut, 100% mutation score
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          out="${RUNNER_TEMP:?}/mutmut.out"
+          results="${RUNNER_TEMP:?}/mutmut-results.txt"
+          bad_list="${RUNNER_TEMP:?}/mutmut-bad.txt"
+          if ! uv run --locked -- mutmut run >"$out" 2>&1; then
+              # Its progress spinner is \r-separated; keep only the last lines.
+              tr '\r' '\n' <"$out" | tail -n 30
+              echo "::error::mutmut run failed -- reproduce with: uv run mutmut run"
+              exit 1
+          fi
+          uv run --locked -- mutmut results --all true >"$results"
+          total=$(grep -c ': ' "$results" || :)
+          if [ "$total" -eq 0 ]; then
+              echo "::error::mutmut produced no mutants -- check [tool.mutmut] source_paths."
+              exit 1
+          fi
+          # `results` prints "    <mutant>: <status>". Caught: killed, timeout, caught by type check.
+          grep -v -e ': killed$' -e ': timeout$' -e ': caught by type check$' "$results" \
+              | sed 's/^ *//' >"$bad_list" || :
+          grep ': timeout$' "$results" | sed 's/^ */note: /' || :
+          if [ -s "$bad_list" ]; then
+              bad=$(wc -l <"$bad_list" | tr -d ' ')
+              echo "::error::$bad of $total mutants not killed (mutation score below 100%)"
+              # The first few as diffs, the rest by name.
+              head -n 10 "$bad_list" | while IFS= read -r line; do
+                  uv run --locked -- mutmut show "${line%%: *}" || echo "$line"
+              done
+              if [ "$bad" -gt 10 ]; then
+                  echo "... and $((bad - 10)) more:"
+                  tail -n +11 "$bad_list"
+              fi
+              echo "Kill them with tests, or exempt one that provably cannot change behaviour (README, Development)."
+              exit 1
+          fi
+          echo "All $total mutants caught."

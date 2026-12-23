@@ -65,7 +65,7 @@ known-first-party = ["dcgm_dashboard"]
 
 # pytest + coverage. Every source file (the builder, its row modules, build_dashboard.py,
 # and tools/) must stay at 100% line *and* branch coverage; `uv run pytest` fails
-# otherwise. Enforced by .githooks/pre-commit.
+# otherwise. Enforced in CI on every pull request (.github/workflows/ci.yml).
 #
 #   uv run pytest               # full suite + coverage report
 #   uv run pytest --no-cov -x   # quick iteration, no coverage gate
@@ -97,8 +97,8 @@ skip_covered = true
 # them one change at a time, and reruns the tests that cover each mutated function. A
 # mutant the suite still passes against ("survived") is behaviour no test pins down.
 # Every mutant must be killed; README's "Development" section covers the exemption for
-# one that provably can't be. Enforced by .githooks/pre-push -- a full run takes
-# minutes, too slow for pre-commit.
+# one that provably can't be. Enforced in CI on every pull request
+# (.github/workflows/ci.yml) -- a full run takes minutes, too slow for a git hook.
 #
 #   uv run mutmut run               # mutate + test everything (incremental on reruns)
 #   uv run mutmut results           # list surviving mutants
